@@ -1,6 +1,6 @@
 // Keeps the app itself on the phone. Map tiles are handled in basemap.js.
-const CACHE = 'shanghai-app-v6', LIB = 'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'geo.js', 'names.js', 'metro.js', 'metro-ui.js', 'metro-data.js', 'store.js', 'basemap.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', LIB + '.js', LIB + '.css'];
+const CACHE = 'shanghai-app-v7', LIB = 'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl';
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'geo.js', 'names.js', 'metro.js', 'metro-ui.js', 'metro-data.js', 'store.js', 'picture.js', 'basemap.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', LIB + '.js', LIB + '.css'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('shanghai-app-') && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

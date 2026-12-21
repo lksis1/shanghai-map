@@ -27,6 +27,7 @@
   <button data-panel="pins">Pins</button>
   <button data-panel="metro">Metro</button>
   <button data-panel="more">More</button>
+  <button id="hide" aria-label="Hide the menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12s3.4-6 9-6 9 6 9 6-3.4 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4.5 4.5l15 15"/></svg></button>
 </nav>
 
 <section class="panel" id="areas" hidden>
@@ -81,6 +82,9 @@
 
 <section class="panel" id="more" hidden>
   <header><h2>More</h2><button class="close">Done</button></header>
+  <h3>Picture for a photo book</h3>
+  <p class="hint">Turns the map as you see it now into a large picture, without the menu. Pins, areas and metro come along if they are showing.</p>
+  <button id="makePic" class="primary">Make picture</button>
   <h3>Use offline</h3>
   <p class="hint" id="offState"></p>
   <button id="setup" class="primary">Save Shanghai to this device</button>
@@ -89,6 +93,13 @@
   <p class="hint">Your pins, photos and coloured areas exist only on this device. Save a backup now and then.</p>
   <div class="row"><button id="export">Save backup</button><label class="btn">Restore backup<input id="import" type="file" accept=".json,application/json"></label></div>
   <p class="hint credit">Map: <a href="https://openfreemap.org">OpenFreeMap</a>, © <a href="https://www.openmaptiles.org/">OpenMapTiles</a>. Outlines and search: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Metro: <a href="https://www.wikidata.org/">Wikidata</a> and <a href="https://en.wikipedia.org/wiki/List_of_Shanghai_Metro_stations">Wikipedia</a>.</p>
+</section>
+
+<section class="panel" id="picture" hidden>
+  <header><h2>Picture</h2><button class="close">Done</button></header>
+  <p class="hint" id="picState" role="status"></p>
+  <img id="picShow" alt="Preview of the map picture" hidden>
+  <button id="picSave" class="primary" hidden>Save or share</button>
 </section>
 
 <div id="toast" role="status" aria-live="polite"></div>

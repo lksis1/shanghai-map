@@ -20,9 +20,11 @@ button:disabled{opacity:.55}
 .item span{flex:1}.item small{display:block;font-weight:400;color:var(--soft);font-size:14px}
 .item img{width:44px;height:44px;border-radius:10px;object-fit:cover}
 .msg{margin:10px;color:var(--soft)}
-#nav{bottom:calc(14px + var(--bottom));display:flex;gap:4px;padding:4px;border-radius:16px;max-width:400px}
-#nav button{flex:1;background:none;padding:8px 6px}
-.panel{bottom:calc(12px + var(--bottom));border-radius:20px;padding:0 16px 16px;max-height:56dvh;overflow:auto;overscroll-behavior:contain;z-index:4;animation:up .18s ease-out}
+#nav{bottom:max(14px,calc(var(--bottom) - 6px));display:flex;gap:4px;padding:4px;border-radius:16px;max-width:400px}
+#nav button{flex:1;background:none;padding:8px 6px}#nav #hide{flex:0 0 46px;color:var(--soft)}#nav svg{pointer-events:none}
+body.clean :is(#search,#results,#nav,.panel,.maplibregl-ctrl-bottom-right){display:none!important}
+#picShow{display:block;width:100%;max-height:34dvh;object-fit:contain;border-radius:10px;margin-bottom:12px}
+.panel{bottom:max(12px,calc(var(--bottom) - 6px));border-radius:20px;padding:0 16px 16px;max-height:56dvh;overflow:auto;overscroll-behavior:contain;z-index:4;animation:up .18s ease-out}
 #areas,#metro,#pins{max-height:48dvh}
 @keyframes up{from{transform:translateY(16px);opacity:0}}
 .panel header{display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:2;background:var(--paper);margin:0 -16px 4px;padding:12px 16px 6px}
@@ -85,12 +87,12 @@ body.sheet .maplibregl-ctrl-bottom-right{display:none}
 @media (min-width:600px) and (orientation:landscape){
   :root{--col:clamp(300px,38vw,380px)}
   #search,#results,#nav,.panel{right:auto;width:var(--col);max-width:none;margin:0}
-  #nav,body.sheet #nav{display:flex;bottom:calc(var(--gap) + var(--bottom))}
-  .panel,#areas,#metro,#pins{top:calc(74px + var(--top));bottom:calc(74px + var(--bottom));max-height:none;height:fit-content;max-height:calc(100dvh - 148px - var(--top) - var(--bottom));animation-name:in}
+  #nav,body.sheet #nav{display:flex;bottom:var(--gap)}
+  .panel,#areas,#metro,#pins{top:calc(74px + var(--top));bottom:auto;max-height:calc(100dvh - 148px - var(--top));animation-name:in}
   #results{max-height:calc(100dvh - 100px - var(--top) - var(--bottom))}
   #nav [aria-pressed=true]{background:var(--tint)}
   #toast{left:calc(50% + var(--col) / 2);max-width:calc(94vw - var(--col))}
-  .maplibregl-ctrl-bottom-right,body.sheet .maplibregl-ctrl-bottom-right{display:block;bottom:var(--bottom)!important}
+  .maplibregl-ctrl-bottom-right,body.sheet .maplibregl-ctrl-bottom-right{display:block;bottom:2px!important}
 }
 @keyframes in{from{transform:translateX(-12px);opacity:0}}
 /* Very short, such as a phone held sideways. */

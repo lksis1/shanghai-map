@@ -1,6 +1,7 @@
 import * as db from './store.js';
 import { inArea, bounds, toFeatures, fromNominatim } from './geo.js';
 import { english } from './names.js';
+import { makePicture } from './picture.js';
 import { createMetro } from './metro-ui.js';
 import { style, protocol, saveOffline } from './basemap.js';
 
@@ -41,6 +42,7 @@ if (map) {
     ready = true; drawAreas(); metro.addLayers();
   });
   map.on('click', e => {
+    if (clean()) return hideMenu(false);
     $('results').hidden = true; $('q').blur();
     if (panel === 'areas') tapArea([e.lngLat.lng, e.lngLat.lat]);
     if (panel === 'metro') metro.tap(e);
@@ -60,7 +62,15 @@ const shift = () => { const p = room(); return [(p.left - p.right) / 2, (p.top -
 const fly = (lng, lat, zoom = 15) => map?.flyTo({ center: [lng, lat], zoom, offset: shift() });
 
 // ---------- panels ----------
+const clean = () => document.body.classList.contains('clean');
+function hideMenu(on) {
+  if (on) show(null);
+  document.body.classList.toggle('clean', on);
+  if (on) toast('Tap the map to bring the menu back.'); else $('toast').classList.remove('on');
+}
+$('hide').onclick = e => { e.stopPropagation(); hideMenu(true); };
 function show(name) {
+  if (name) document.body.classList.remove('clean');
   if (panel === 'pin' && name !== 'pin') closePin();
   panel = name;
   for (const p of document.querySelectorAll('.panel')) p.hidden = p.id !== name;
@@ -277,12 +287,32 @@ $('setup').onclick = async () => {
   $('setup').disabled = false; $('prog').hidden = true; offlineState();
   toast(bad ? 'Some parts did not download. Tap again to fetch the rest.' : 'Saved. You can now open the map offline.');
 };
-$('export').onclick = async () => {
+$('export').onclick = () => {
   const name = `our-shanghai-${new Date().toLocaleDateString('sv')}.json`;
   const file = new File([JSON.stringify({ app: 'our-shanghai', version: 1, pins, areas })], name, { type: 'application/json' });
-  if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
-  const a = el('a', { href: URL.createObjectURL(file), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  sendFile(file);
 };
+// ---------- picture ----------
+let picture = null, picUrl = '', busy = false;
+$('makePic').onclick = async () => {
+  if (busy) return; if (!map || !ready) return toast('The map is not ready yet.');
+  busy = true; picture = null; show('picture');
+  $('picShow').hidden = $('picSave').hidden = true; $('picState').textContent = 'Drawing the large picture. This can take up to a minute. Keep the app open.';
+  try {
+    const p = await makePicture({ map, pins: pins.filter(p => !p.hidden), names: document.body.classList.contains('names') });
+    picture = new File([p.blob], `our-shanghai-map-${new Date().toLocaleString('sv').replace(/[: ]/g, '-')}.jpg`, { type: 'image/jpeg' });
+    URL.revokeObjectURL(picUrl); picUrl = URL.createObjectURL(picture);
+    const cm = n => Math.round(n / 300 * 2.54);
+    $('picShow').src = picUrl; $('picShow').hidden = $('picSave').hidden = false;
+    $('picState').textContent = `${p.width} × ${p.height} pixels. Prints sharply up to about ${cm(p.width)} × ${cm(p.height)} cm.`;
+  } catch { $('picState').textContent = 'The picture could not be drawn. Close other apps, then try again from More.'; }
+  busy = false;
+};
+$('picSave').onclick = () => picture && sendFile(picture);
+async function sendFile(file) {
+  if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  const a = el('a', { href: URL.createObjectURL(file), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
 const str = v => typeof v === 'string' ? v : '', pic = v => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(str(v));
 $('import').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
