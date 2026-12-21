@@ -17,7 +17,7 @@
 <div id="map" aria-label="Map of Shanghai"></div>
 
 <form id="search" role="search">
-  <input id="q" type="search" placeholder="Find a place, area or pin" autocomplete="off" enterkeyhint="search" aria-label="Find a place, area or pin">
+  <input id="q" type="search" placeholder="Find a place, station or pin" autocomplete="off" enterkeyhint="search" aria-label="Find a place, area, station or pin">
   <button type="submit">Search</button>
 </form>
 <div id="results" hidden></div>
@@ -25,6 +25,7 @@
 <nav id="nav">
   <button data-panel="areas">Areas</button>
   <button data-panel="pins">Pins</button>
+  <button data-panel="metro">Metro</button>
   <button data-panel="more">More</button>
 </nav>
 
@@ -61,6 +62,20 @@
   <p class="hint">Saved as you type. Drag the pin on the map to move it.</p>
 </section>
 
+<section class="panel" id="metro" hidden>
+  <header><h2>Metro</h2><button class="close">Done</button></header>
+  <label class="opt" for="mOn">Show metro on the map<input id="mOn" class="switch" type="checkbox" role="switch"></label>
+  <div class="seg" role="group" aria-label="Metro view"><button data-tab="lines">Lines</button><button data-tab="route">Route</button></div>
+  <div id="mLines"></div>
+  <div id="mRoute" hidden>
+    <label>From<input id="mFrom" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
+    <label>To<input id="mTo" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"></label>
+    <div id="mHits"></div>
+    <div class="row"><button id="mSwap">Swap</button><button id="mClear" hidden>Clear route</button></div>
+    <div id="mSteps"></div>
+  </div>
+</section>
+
 <section class="panel" id="more" hidden>
   <header><h2>More</h2><button class="close">Done</button></header>
   <h3>Use offline</h3>
@@ -70,7 +85,7 @@
   <h3>Backup</h3>
   <p class="hint">Your pins, photos and coloured areas exist only on this device. Save a backup now and then.</p>
   <div class="row"><button id="export">Save backup</button><label class="btn">Restore backup<input id="import" type="file" accept=".json,application/json"></label></div>
-  <p class="hint credit">Map: <a href="https://openfreemap.org">OpenFreeMap</a>, © <a href="https://www.openmaptiles.org/">OpenMapTiles</a>. Outlines and search: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</p>
+  <p class="hint credit">Map: <a href="https://openfreemap.org">OpenFreeMap</a>, © <a href="https://www.openmaptiles.org/">OpenMapTiles</a>. Outlines and search: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Metro: <a href="https://www.wikidata.org/">Wikidata</a> and <a href="https://en.wikipedia.org/wiki/List_of_Shanghai_Metro_stations">Wikipedia</a>.</p>
 </section>
 
 <div id="toast" role="status" aria-live="polite"></div>

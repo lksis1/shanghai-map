@@ -1,6 +1,7 @@
 import * as db from './store.js';
 import { inArea, bounds, toFeatures, fromNominatim } from './geo.js';
 import { english } from './names.js';
+import { createMetro } from './metro-ui.js';
 import { style, protocol, saveOffline } from './basemap.js';
 
 const $ = id => document.getElementById(id);
@@ -32,11 +33,12 @@ if (map) {
     map.addLayer({ id: 'chosen-fill', type: 'fill', source: 'chosen', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': .32 } }, 'street');
     map.addLayer({ id: 'grid-line', type: 'line', source: 'grid', paint: { 'line-color': '#8b9591', 'line-width': 1, 'line-dasharray': [2, 2] } }, 'street');
     map.addLayer({ id: 'chosen-line', type: 'line', source: 'chosen', layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 3 } }, 'street');
-    ready = true; drawAreas();
+    ready = true; drawAreas(); metro.addLayers();
   });
   map.on('click', e => {
     $('results').hidden = true; $('q').blur();
     if (panel === 'areas') tapArea([e.lngLat.lng, e.lngLat.lat]);
+    if (panel === 'metro') metro.tap(e);
   });
   // Press and hold adds a pin. Phones get a timer; a mouse uses right-click.
   let hold; const cancel = () => clearTimeout(hold);
@@ -54,6 +56,7 @@ function show(name) {
   document.body.classList.toggle('sheet', !!name); $('results').hidden = true;
   if (name === 'areas') { drawAreas(); if (!tried) db.get('allOutlines').then(d => d || loadOutlines()).catch(() => {}); }
   if (name === 'pins') drawPinList();
+  if (name === 'metro') metro.render();
   if (name === 'more') offlineState();
   drawGrid();
 }
@@ -62,7 +65,7 @@ document.querySelectorAll('.close').forEach(b => b.onclick = () => show(null));
 
 // ---------- areas ----------
 const QUERY = `[out:json][timeout:120];(area["ISO3166-2"="CN-SH"];area["name"="上海市"]["admin_level"="4"];)->.a;(rel(area.a)[boundary=administrative][admin_level=6];rel(area.a)[boundary=administrative][admin_level=8];);out geom;`;
-const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass-api.de/api/interpreter'];
+const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
 // Nice to have: all outlines at once. Tapping works without it, one area at a time.
 let loading, tried = false;
 function loadOutlines() {
@@ -211,7 +214,8 @@ function local(q) {
     ...outlines.filter(f => norm(english(f.properties) + ' ' + f.properties.name + f.properties.zh).includes(n)).slice(0, 4).map(f =>
       row(english(f.properties), `${f.properties.zh}${f.properties.parent ? ', ' + english({ name: f.properties.parent }) : ''} · area`, () => {
         level = f.properties.level; show('areas'); $('q').blur(); map?.fitBounds(bounds(f), { padding: { top: 90, left: 30, right: 30, bottom: innerHeight * .45 } });
-      }))];
+      })),
+    ...metro.find(q, 3).map(st => metro.stationItem(st, () => { $('q').blur(); metro.reveal(st); }))];
 }
 const msg = t => el('p', { className: 'msg', textContent: t });
 const results = kids => { $('toast').classList.remove('on'); $('results').replaceChildren(...kids); $('results').hidden = !kids.length; };
@@ -273,10 +277,12 @@ $('import').onchange = async e => {
   } catch { toast('That file is not a backup from this app, or it could not be saved.'); }
 };
 
+const metro = createMetro({ map, $, el, norm, toast, save: v => saved(db.set('metro', v)), openPanel: () => show('metro') });
+
 // ---------- start ----------
 try {
   [outlines, areas, pins] = [await db.get('outlines') || [], await db.get('areas') || [], await db.allPins()];
-  pins.forEach(drawMarker); drawAreas(); drawNames(!!await db.get('pinNames'));
+  pins.forEach(drawMarker); drawAreas(); drawNames(!!await db.get('pinNames')); metro.load(await db.get('metro'));
   if (!await db.get('offline')) show('more');
 } catch { toast('This browser is blocking storage, so nothing can be saved. Turn off private browsing.'); }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
