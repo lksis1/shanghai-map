@@ -1,5 +1,6 @@
 import * as db from './store.js';
 import { inArea, bounds, toFeatures, fromNominatim } from './geo.js';
+import { english } from './names.js';
 import { style, protocol, saveOffline } from './basemap.js';
 
 const $ = id => document.getElementById(id);
@@ -102,8 +103,9 @@ function drawAreas() {
   document.querySelectorAll('[data-level]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.level === level));
   document.querySelectorAll('#colors button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === color));
   $('chosen').replaceChildren(...areas.map(a => {
-    const b = el('button', { className: 'chip', onclick: () => toggle(a.id) }, a.name, el('span', { textContent: '×' }));
-    b.style.setProperty('--c', a.color); b.setAttribute('aria-label', `Clear ${a.name}`); return b;
+    const n = english(byId(a.id)?.properties || a);
+    const b = el('button', { className: 'chip', onclick: () => toggle(a.id) }, n, el('span', { textContent: '×' }));
+    b.style.setProperty('--c', a.color); b.setAttribute('aria-label', `Clear ${n}`); return b;
   }));
   if (ready) map.getSource('chosen').setData(fc(areas.map(a => [a, byId(a.id)]).filter(x => x[1])
     .sort((x, y) => x[1].properties.level - y[1].properties.level)
@@ -124,7 +126,7 @@ async function tapArea(pt) {
 }
 function toggle(id, paint = color) {
   const i = areas.findIndex(a => a.id === id);
-  if (i >= 0) areas.splice(i, 1); else { const f = byId(id); if (!f) return; areas.push({ id, name: f.properties.name, color: paint }); }
+  if (i >= 0) areas.splice(i, 1); else { const f = byId(id); if (!f) return; areas.push({ id, name: english(f.properties), color: paint }); }
   saved(db.set('areas', areas)); drawAreas();
 }
 $('colors').append(...COLORS.map(([n, c]) => { const b = el('button', { onclick: () => { color = c; drawAreas(); } }); b.dataset.c = c; b.style.setProperty('--c', c); b.setAttribute('aria-label', n); return b; }));
@@ -135,7 +137,7 @@ function drawMarker(p) {
   if (!map) return;
   let m = markers.get(p.id);
   if (!m) {
-    const e = el('button', { className: 'pin' });
+    const e = el('button', { className: 'pin' }, el('span', { className: 'tag' }));
     e.onclick = ev => { ev.stopPropagation(); openPin(p.id); };
     m = new maplibregl.Marker({ element: e, anchor: 'bottom-left' }).setLngLat([p.lng, p.lat]).addTo(map);
     m.on('dragend', () => { const q = pins.find(x => x.id === p.id), l = m.getLngLat(); q.lng = l.lng; q.lat = l.lat; saved(db.putPin(q)); });
@@ -143,6 +145,8 @@ function drawMarker(p) {
   }
   const e = m.getElement(); m.setLngLat([p.lng, p.lat]).setDraggable(current === p);
   e.setAttribute('aria-label', p.name || 'Pin'); e.classList.toggle('on', current === p);
+  e.querySelector('.tag').textContent = p.name;
+  e.hidden = !!p.hidden && current !== p; // an open pin always shows
   e.style.backgroundImage = p.photos[0] ? `url(${p.photos[0].thumb})` : '';
 }
 function addPin(lng, lat, name = '') {
@@ -158,7 +162,7 @@ function openPin(id) {
 }
 function closePin() { const p = current; current = null; if (p && pins.includes(p)) drawMarker(p); }
 for (const [id, k] of [['pName', 'name'], ['pNote', 'note'], ['pFrom', 'from'], ['pTo', 'to']])
-  $(id).oninput = e => { if (current) { current[k] = e.target.value; saved(db.putPin(current)); } };
+  $(id).oninput = e => { if (current) { current[k] = e.target.value; saved(db.putPin(current)); if (k === 'name') drawMarker(current); } };
 const armed = on => { $('pDelete').dataset.on = on ? 1 : ''; $('pDelete').textContent = on ? 'Tap again to delete' : 'Delete pin'; };
 $('pDelete').onclick = () => {
   if (!$('pDelete').dataset.on) return armed(true);
@@ -185,15 +189,27 @@ function drawPhotos() {
 const dates = p => [p.from, p.to].filter(Boolean).join(' to ');
 const row = (title, sub, onclick, img) => el('button', { className: 'item', type: 'button', onclick }, ...(img ? [el('img', { src: img, alt: '' })] : []), el('span', {}, title, el('small', { textContent: sub })));
 const pinRow = p => row(p.name || 'Unnamed pin', dates(p) || p.note.slice(0, 60), () => openPin(p.id), p.photos[0]?.thumb);
-function drawPinList() { $('pinList').replaceChildren(...[...pins].sort((a, b) => a.name.localeCompare(b.name)).map(pinRow)); }
+const setHidden = (p, h) => { p.hidden = h; saved(db.putPin(p)); drawMarker(p); };
+function drawPinList() {
+  $('pinTools').hidden = !pins.length;
+  $('pinList').replaceChildren(...[...pins].sort((a, b) => a.name.localeCompare(b.name)).map(p => {
+    const box = el('input', { type: 'checkbox', checked: !p.hidden, onchange: e => { setHidden(p, !e.target.checked); line.classList.toggle('off', !!p.hidden); } });
+    box.className = 'switch'; box.setAttribute('role', 'switch'); box.setAttribute('aria-label', `Show ${p.name || 'unnamed pin'} on the map`);
+    const line = el('div', { className: 'line' + (p.hidden ? ' off' : '') }, pinRow(p), box); return line;
+  }));
+}
+$('showAll').onclick = () => { pins.forEach(p => setHidden(p, false)); drawPinList(); };
+$('hideAll').onclick = () => { pins.forEach(p => setHidden(p, true)); drawPinList(); };
+const drawNames = on => { $('names').checked = on; document.body.classList.toggle('names', on); };
+$('names').onchange = e => { drawNames(e.target.checked); saved(db.set('pinNames', e.target.checked)); };
 
 // ---------- search: own pins and areas as you type, OpenStreetMap only on Search ----------
 const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f'’\s]/g, '').toLowerCase();
 function local(q) {
   const n = norm(q); if (!n) return [];
   return [...pins.filter(p => norm(p.name + p.note).includes(n)).slice(0, 4).map(pinRow),
-    ...outlines.filter(f => norm(f.properties.name + f.properties.zh).includes(n)).slice(0, 4).map(f =>
-      row(f.properties.name, `${f.properties.zh}${f.properties.parent ? ', ' + f.properties.parent : ''} · area`, () => {
+    ...outlines.filter(f => norm(english(f.properties) + ' ' + f.properties.name + f.properties.zh).includes(n)).slice(0, 4).map(f =>
+      row(english(f.properties), `${f.properties.zh}${f.properties.parent ? ', ' + english({ name: f.properties.parent }) : ''} · area`, () => {
         level = f.properties.level; show('areas'); $('q').blur(); map?.fitBounds(bounds(f), { padding: { top: 90, left: 30, right: 30, bottom: innerHeight * .45 } });
       }))];
 }
@@ -247,7 +263,7 @@ $('import').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
     const d = JSON.parse(await f.text()); if (d.app !== 'our-shanghai' || !Array.isArray(d.pins) || !Array.isArray(d.areas)) throw 0;
-    const inP = d.pins.filter(p => str(p.id) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180).map(p => ({ id: p.id, name: str(p.name), note: str(p.note), from: str(p.from), to: str(p.to), lng: +p.lng, lat: +p.lat, created: +p.created || 0,
+    const inP = d.pins.filter(p => str(p.id) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180).map(p => ({ id: p.id, name: str(p.name), note: str(p.note), from: str(p.from), to: str(p.to), lng: +p.lng, lat: +p.lat, created: +p.created || 0, hidden: p.hidden === true,
       photos: (Array.isArray(p.photos) ? p.photos : []).filter(x => pic(x?.full) && pic(x?.thumb)).map(x => ({ full: x.full, thumb: x.thumb })) }));
     const inA = d.areas.filter(a => Number.isInteger(a.id) && /^#[0-9a-f]{6}$/i.test(a.color)).map(a => ({ id: a.id, name: str(a.name), color: a.color }));
     const mergedA = [...areas.filter(a => !inA.some(b => b.id === a.id)), ...inA];
@@ -260,7 +276,7 @@ $('import').onchange = async e => {
 // ---------- start ----------
 try {
   [outlines, areas, pins] = [await db.get('outlines') || [], await db.get('areas') || [], await db.allPins()];
-  pins.forEach(drawMarker); drawAreas();
+  pins.forEach(drawMarker); drawAreas(); drawNames(!!await db.get('pinNames'));
   if (!await db.get('offline')) show('more');
 } catch { toast('This browser is blocking storage, so nothing can be saved. Turn off private browsing.'); }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
