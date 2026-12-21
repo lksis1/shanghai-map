@@ -6,14 +6,19 @@ import { style, protocol, saveOffline } from './basemap.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const COLORS = [['Coral', '#e4705a'], ['Marigold', '#dda033'], ['Jade', '#3f9d80'], ['Sky', '#4a90c2'], ['Plum', '#9468ad'], ['Rose', '#d6628b']];
+const COLORS = [['Blush', '#e6b9ab'], ['Apricot', '#ecc9a0'], ['Sand', '#ddd0a4'], ['Sage', '#b9cbb0'], ['Mist', '#aec6d1'], ['Lilac', '#c6b8d4'], ['Rose', '#dfb3c1']];
+// Areas coloured in the first, stronger palette move to their lighter neighbour.
+const LIGHTER = { '#e4705a': '#e6b9ab', '#dda033': '#ecc9a0', '#3f9d80': '#b9cbb0', '#4a90c2': '#aec6d1', '#9468ad': '#c6b8d4', '#d6628b': '#dfb3c1' };
+const lighten = a => ({ ...a, color: LIGHTER[a.color] || a.color });
+// A deeper tone of the same colour, so light areas keep a readable outline.
+const edge = c => '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * .74).toString(16).padStart(2, '0')).join('');
 const BOX = '120.85,31.88,122.0,30.67';
 
 let toastT;
 const toast = m => { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 3800); };
 const saved = p => p.catch(() => toast('Could not save. Your device may be out of space.'));
 
-let outlines = [], areas = [], pins = [], level = 6, color = COLORS[0][1], current = null, panel = null;
+let outlines = [], areas = [], pins = [], level = 6, color = COLORS[0][1], outlineOnly = false, current = null, panel = null;
 const markers = new Map();
 const byId = id => outlines.find(f => f.properties.id === id);
 
@@ -26,13 +31,13 @@ try {
 } catch { map = null; } // pins, areas and backup still work without the map
 if (map) {
   map.touchZoomRotate.disableRotation();
-  map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
+  map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
   map.on('load', () => {
     const empty = { type: 'FeatureCollection', features: [] };
     map.addSource('grid', { type: 'geojson', data: empty }); map.addSource('chosen', { type: 'geojson', data: empty });
-    map.addLayer({ id: 'chosen-fill', type: 'fill', source: 'chosen', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': .32 } }, 'street');
-    map.addLayer({ id: 'grid-line', type: 'line', source: 'grid', paint: { 'line-color': '#8b9591', 'line-width': 1, 'line-dasharray': [2, 2] } }, 'street');
-    map.addLayer({ id: 'chosen-line', type: 'line', source: 'chosen', layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 3 } }, 'street');
+    map.addLayer({ id: 'chosen-fill', type: 'fill', source: 'chosen', filter: ['!', ['get', 'outline']], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': .5 } }, 'street');
+    map.addLayer({ id: 'grid-line', type: 'line', source: 'grid', paint: { 'line-color': '#aaa195', 'line-width': 1, 'line-dasharray': [2, 2] } }, 'street');
+    map.addLayer({ id: 'chosen-line', type: 'line', source: 'chosen', layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'edge'], 'line-width': 2.5 } }, 'street');
     ready = true; drawAreas(); metro.addLayers();
   });
   map.on('click', e => {
@@ -46,21 +51,29 @@ if (map) {
   for (const n of ['touchend', 'touchcancel', 'dragstart', 'zoomstart']) map.on(n, cancel);
   map.on('contextmenu', e => { if (e.originalEvent.pointerType !== 'touch' && !matchMedia('(pointer:coarse)').matches) addPin(e.lngLat.lng, e.lngLat.lat); });
 } else toast(window.maplibregl ? 'This browser cannot draw the map. Try Safari or Chrome.' : 'The map could not load. Connect to the internet and open the app again.');
-const fly = (lng, lat, zoom = 15) => map?.flyTo({ center: [lng, lat], zoom, padding: { bottom: panel ? innerHeight * .4 : 0 } });
+// Space the open panel leaves for the map: beside it on wide screens, above it on upright ones.
+const room = () => {
+  const r = document.querySelector('.panel:not([hidden])')?.getBoundingClientRect(), side = matchMedia('(min-width:600px) and (orientation:landscape)').matches;
+  return side ? { top: 40, right: 40, bottom: 40, left: (r ? r.right : 0) + 40 } : { top: 90, right: 36, left: 36, bottom: r ? innerHeight - r.top + 24 : 90 };
+};
+const shift = () => { const p = room(); return [(p.left - p.right) / 2, (p.top - p.bottom) / 2]; };
+const fly = (lng, lat, zoom = 15) => map?.flyTo({ center: [lng, lat], zoom, offset: shift() });
 
 // ---------- panels ----------
 function show(name) {
   if (panel === 'pin' && name !== 'pin') closePin();
   panel = name;
   for (const p of document.querySelectorAll('.panel')) p.hidden = p.id !== name;
-  document.body.classList.toggle('sheet', !!name); $('results').hidden = true;
+  document.body.classList.toggle('sheet', !!name);
+  document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.panel === name));
+  $('results').hidden = true;
   if (name === 'areas') { drawAreas(); if (!tried) db.get('allOutlines').then(d => d || loadOutlines()).catch(() => {}); }
   if (name === 'pins') drawPinList();
   if (name === 'metro') metro.render();
   if (name === 'more') offlineState();
   drawGrid();
 }
-$('nav').onclick = e => e.target.dataset.panel && show(e.target.dataset.panel);
+$('nav').onclick = e => { const p = e.target.dataset.panel; if (p) show(p === panel ? null : p); };
 document.querySelectorAll('.close').forEach(b => b.onclick = () => show(null));
 
 // ---------- areas ----------
@@ -104,15 +117,18 @@ const fc = features => ({ type: 'FeatureCollection', features });
 function drawGrid() { if (ready) map.getSource('grid').setData(fc(panel === 'areas' ? outlines.filter(f => f.properties.level === level) : [])); }
 function drawAreas() {
   document.querySelectorAll('[data-level]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.level === level));
+  document.querySelectorAll('[data-fill]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.fill === 'outline') === outlineOnly));
   document.querySelectorAll('#colors button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === color));
   $('chosen').replaceChildren(...areas.map(a => {
     const n = english(byId(a.id)?.properties || a);
-    const b = el('button', { className: 'chip', onclick: () => toggle(a.id) }, n, el('span', { textContent: '×' }));
-    b.style.setProperty('--c', a.color); b.setAttribute('aria-label', `Clear ${n}`); return b;
+    const fill = el('button', { className: 'dot' + (a.outline ? ' ring' : ''), onclick: () => { a.outline = !a.outline; saved(db.set('areas', areas)); drawAreas(); } });
+    fill.setAttribute('aria-label', `${n}: ${a.outline ? 'fill with colour' : 'show outline only'}`);
+    const x = el('button', { className: 'x', textContent: '×', onclick: () => toggle(a.id) }); x.setAttribute('aria-label', `Clear ${n}`);
+    const c = el('div', { className: 'chip' }, fill, el('span', { textContent: n }), x); c.style.setProperty('--c', a.color); c.style.setProperty('--e', edge(a.color)); return c;
   }));
   if (ready) map.getSource('chosen').setData(fc(areas.map(a => [a, byId(a.id)]).filter(x => x[1])
     .sort((x, y) => x[1].properties.level - y[1].properties.level)
-    .map(([a, f]) => ({ ...f, properties: { ...f.properties, color: a.color } }))));
+    .map(([a, f]) => ({ ...f, properties: { ...f.properties, color: a.color, edge: edge(a.color), outline: !!a.outline } }))));
 }
 let finding = 0;
 async function tapArea(pt) {
@@ -129,11 +145,16 @@ async function tapArea(pt) {
 }
 function toggle(id, paint = color) {
   const i = areas.findIndex(a => a.id === id);
-  if (i >= 0) areas.splice(i, 1); else { const f = byId(id); if (!f) return; areas.push({ id, name: english(f.properties), color: paint }); }
+  if (i >= 0) areas.splice(i, 1); else { const f = byId(id); if (!f) return; areas.push({ id, name: english(f.properties), color: paint, outline: outlineOnly }); }
   saved(db.set('areas', areas)); drawAreas();
 }
 $('colors').append(...COLORS.map(([n, c]) => { const b = el('button', { onclick: () => { color = c; drawAreas(); } }); b.dataset.c = c; b.style.setProperty('--c', c); b.setAttribute('aria-label', n); return b; }));
 document.querySelectorAll('[data-level]').forEach(b => b.onclick = () => { level = +b.dataset.level; drawAreas(); drawGrid(); });
+
+document.querySelectorAll('[data-fill]').forEach(b => b.onclick = () => {
+  outlineOnly = b.dataset.fill === 'outline'; areas.forEach(a => a.outline = outlineOnly);
+  saved(db.set('outlineOnly', outlineOnly)); saved(db.set('areas', areas)); drawAreas();
+});
 
 // ---------- pins ----------
 function drawMarker(p) {
@@ -213,7 +234,7 @@ function local(q) {
   return [...pins.filter(p => norm(p.name + p.note).includes(n)).slice(0, 4).map(pinRow),
     ...outlines.filter(f => norm(english(f.properties) + ' ' + f.properties.name + f.properties.zh).includes(n)).slice(0, 4).map(f =>
       row(english(f.properties), `${f.properties.zh}${f.properties.parent ? ', ' + english({ name: f.properties.parent }) : ''} · area`, () => {
-        level = f.properties.level; show('areas'); $('q').blur(); map?.fitBounds(bounds(f), { padding: { top: 90, left: 30, right: 30, bottom: innerHeight * .45 } });
+        level = f.properties.level; show('areas'); $('q').blur(); map?.fitBounds(bounds(f), { padding: room() });
       })),
     ...metro.find(q, 3).map(st => metro.stationItem(st, () => { $('q').blur(); metro.reveal(st); }))];
 }
@@ -269,7 +290,7 @@ $('import').onchange = async e => {
     const d = JSON.parse(await f.text()); if (d.app !== 'our-shanghai' || !Array.isArray(d.pins) || !Array.isArray(d.areas)) throw 0;
     const inP = d.pins.filter(p => str(p.id) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180).map(p => ({ id: p.id, name: str(p.name), note: str(p.note), from: str(p.from), to: str(p.to), lng: +p.lng, lat: +p.lat, created: +p.created || 0, hidden: p.hidden === true,
       photos: (Array.isArray(p.photos) ? p.photos : []).filter(x => pic(x?.full) && pic(x?.thumb)).map(x => ({ full: x.full, thumb: x.thumb })) }));
-    const inA = d.areas.filter(a => Number.isInteger(a.id) && /^#[0-9a-f]{6}$/i.test(a.color)).map(a => ({ id: a.id, name: str(a.name), color: a.color }));
+    const inA = d.areas.filter(a => Number.isInteger(a.id) && /^#[0-9a-f]{6}$/i.test(a.color)).map(a => lighten({ id: a.id, name: str(a.name), color: a.color, outline: a.outline === true }));
     const mergedA = [...areas.filter(a => !inA.some(b => b.id === a.id)), ...inA];
     await db.restore(inP, mergedA);
     pins = [...pins.filter(p => !inP.some(q => q.id === p.id)), ...inP]; areas = mergedA;
@@ -277,11 +298,12 @@ $('import').onchange = async e => {
   } catch { toast('That file is not a backup from this app, or it could not be saved.'); }
 };
 
-const metro = createMetro({ map, $, el, norm, toast, save: v => saved(db.set('metro', v)), openPanel: () => show('metro') });
+const metro = createMetro({ map, $, el, norm, toast, save: v => saved(db.set('metro', v)), openPanel: () => show('metro'), room, shift });
 
 // ---------- start ----------
 try {
-  [outlines, areas, pins] = [await db.get('outlines') || [], await db.get('areas') || [], await db.allPins()];
+  [outlines, areas, pins] = [await db.get('outlines') || [], (await db.get('areas') || []).map(lighten), await db.allPins()];
+  outlineOnly = !!await db.get('outlineOnly');
   pins.forEach(drawMarker); drawAreas(); drawNames(!!await db.get('pinNames')); metro.load(await db.get('metro'));
   if (!await db.get('offline')) show('more');
 } catch { toast('This browser is blocking storage, so nothing can be saved. Turn off private browsing.'); }

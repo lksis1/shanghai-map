@@ -1,8 +1,8 @@
 // Metro panel, map layers and route planner.
 import { stations, lines, lineById, hops, route } from './metro.js';
-const GREY = '#b9b5ab', INK = '#26312f';
+const GREY = '#aca498', INK = '#35302a';
 
-export function createMetro({ map, $, el, norm, save, toast, openPanel }) {
+export function createMetro({ map, $, el, norm, save, toast, openPanel, room, shift }) {
   // Saved choices. Lists hold exceptions, so new lines or stations are on by default.
   let s = { on: false, names: true, greyLines: [], quietLines: [], hidden: [], unnamed: [] };
   let ready = false, detail = null, tab = 'lines', ends = ['', ''], field = 0, trip = null;
@@ -102,7 +102,7 @@ export function createMetro({ map, $, el, norm, save, toast, openPanel }) {
     if (trip) $('mSteps').scrollIntoView({ block: 'start' });
     if (trip && map) {
       const p = trip.legs.flatMap(g => g.paths.flat()), x = p.map(c => c[0]), y = p.map(c => c[1]);
-      map.fitBounds([[Math.min(...x), Math.min(...y)], [Math.max(...x), Math.max(...y)]], { padding: { top: 100, left: 50, right: 50, bottom: innerHeight * .48 }, maxZoom: 15 });
+      map.fitBounds([[Math.min(...x), Math.min(...y)], [Math.max(...x), Math.max(...y)]], { padding: room(), maxZoom: 15 });
     }
   }
   function drawTrip() {
@@ -132,6 +132,6 @@ export function createMetro({ map, $, el, norm, save, toast, openPanel }) {
       let best = 30, hit; for (const st of stations.values()) { if (st.lines.every(l => l === 'M')) continue; const p = map.project(st.at), d = Math.hypot(p.x - e.point.x, p.y - e.point.y); if (d < best) { best = d; hit = st; } }
       if (!hit) return; if (ends[0] && ends[1]) { ends = ['', '']; inputs[1].value = ''; field = 0; } else field = ends[0] ? 1 : 0; pick(hit.name);
     },
-    reveal(st) { if (!s.on) { s.on = true; save(s); } put('hidden', st.name, false); trip = null; tab = 'lines'; detail = null; draw(); openPanel(); map?.flyTo({ center: st.at, zoom: 15, padding: { bottom: innerHeight * .4 } }); }
+    reveal(st) { if (!s.on) { s.on = true; save(s); } put('hidden', st.name, false); trip = null; tab = 'lines'; detail = null; draw(); openPanel(); map?.flyTo({ center: st.at, zoom: 15, offset: shift() }); }
   };
 }

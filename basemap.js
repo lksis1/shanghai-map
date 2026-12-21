@@ -59,26 +59,26 @@ const line = (id, classes, color, w, minzoom = 0) => ({ id, type: 'line', source
   paint: { 'line-color': color, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 9, w * .25, 14, w, 18, w * 5] } });
 const text = (id, layer, filter, size, color, extra = {}, minzoom = 0) => ({ id, type: 'symbol', source: 'osm', 'source-layer': layer, minzoom, filter,
   layout: { 'text-field': name, 'text-font': ['Noto Sans Regular'], 'text-size': size, 'text-max-width': 8, ...extra },
-  paint: { 'text-color': color, 'text-halo-color': '#ffffffcc', 'text-halo-width': 1.4 } });
+  paint: { 'text-color': color, 'text-halo-color': '#f6f3edd9', 'text-halo-width': 1.4 } });
 const cls = (...c) => ['in', ['get', 'class'], ['literal', c]];
 export const style = {
   version: 8, glyphs: 'sh://font/{fontstack}/{range}',
   sources: { osm: { type: 'vector', tiles: ['sh://tile/{z}/{x}/{y}'], minzoom: 0, maxzoom: 14,
     attribution: '<a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' } },
   layers: [
-    { id: 'bg', type: 'background', paint: { 'background-color': '#f3f1ec' } },
-    { id: 'green', type: 'fill', source: 'osm', 'source-layer': 'landcover', filter: cls('grass', 'wood'), paint: { 'fill-color': '#e3eadb' } },
-    { id: 'park', type: 'fill', source: 'osm', 'source-layer': 'park', paint: { 'fill-color': '#dde8d3' } },
-    { id: 'water', type: 'fill', source: 'osm', 'source-layer': 'water', paint: { 'fill-color': '#c5dbe2' } },
-    { id: 'stream', type: 'line', source: 'osm', 'source-layer': 'waterway', paint: { 'line-color': '#c5dbe2', 'line-width': 1.2 } },
-    { id: 'building', type: 'fill', source: 'osm', 'source-layer': 'building', minzoom: 14, paint: { 'fill-color': '#e7e3da' } },
-    line('small', ['minor', 'service'], '#ffffff', 2.4, 12), line('mid', ['tertiary', 'secondary'], '#ffffff', 4, 10),
-    line('big', ['primary', 'trunk', 'motorway'], '#fbe9cd', 5.5),
-    { id: 'rail', type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: 11, filter: cls('rail', 'transit'), paint: { 'line-color': '#c3bdb3', 'line-width': 1, 'line-dasharray': [3, 2] } },
-    text('street', 'transportation_name', ['has', 'name'], 12, '#7b8380', { 'symbol-placement': 'line' }, 14),
-    text('river', 'water_name', ['has', 'name'], 12, '#5f8792'),
-    text('station', 'poi', cls('railway'), 12, '#56615e', {}, 13),
-    text('suburb', 'place', cls('suburb', 'quarter', 'neighbourhood', 'town'), 13, '#59645f', {}, 11),
-    text('city', 'place', cls('city'), 17, '#26312f', { 'text-font': ['Noto Sans Bold'] })
+    { id: 'bg', type: 'background', paint: { 'background-color': '#efebe4' } },
+    { id: 'green', type: 'fill', source: 'osm', 'source-layer': 'landcover', filter: cls('grass', 'wood'), paint: { 'fill-color': '#e7e3d8' } },
+    { id: 'park', type: 'fill', source: 'osm', 'source-layer': 'park', paint: { 'fill-color': '#e1ddd0' } },
+    { id: 'water', type: 'fill', source: 'osm', 'source-layer': 'water', paint: { 'fill-color': '#d0d2d1' } },
+    { id: 'stream', type: 'line', source: 'osm', 'source-layer': 'waterway', paint: { 'line-color': '#d0d2d1', 'line-width': 1.2 } },
+    { id: 'building', type: 'fill', source: 'osm', 'source-layer': 'building', minzoom: 14, paint: { 'fill-color': '#e6e0d6' } },
+    line('small', ['minor', 'service'], '#faf8f4', 2.4, 12), line('mid', ['tertiary', 'secondary'], '#faf8f4', 4, 10),
+    line('big', ['primary', 'trunk', 'motorway'], '#ddd4c6', 5.5),
+    { id: 'rail', type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: 11, filter: cls('rail', 'transit'), paint: { 'line-color': '#c6bfb3', 'line-width': 1, 'line-dasharray': [3, 2] } },
+    text('street', 'transportation_name', ['has', 'name'], 12, '#8c8478', { 'symbol-placement': 'line' }, 14),
+    text('river', 'water_name', ['has', 'name'], 12, '#838788'),
+    text('station', 'poi', cls('railway'), 12, '#756d62', {}, 13),
+    text('suburb', 'place', cls('suburb', 'quarter', 'neighbourhood', 'town'), 13, '#6f675c', {}, 11),
+    text('city', 'place', cls('city'), 17, '#453f37', { 'text-font': ['Noto Sans Bold'] })
   ]
 };
