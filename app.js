@@ -1,5 +1,5 @@
 import * as db from './store.js';
-import { inArea, bounds, toFeatures } from './geo.js';
+import { inArea, bounds, toFeatures, fromNominatim } from './geo.js';
 import { style, protocol, saveOffline } from './basemap.js';
 
 const $ = id => document.getElementById(id);
@@ -9,7 +9,7 @@ const BOX = '120.85,31.88,122.0,30.67';
 
 let toastT;
 const toast = m => { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 3800); };
-const saved = p => p.catch(() => toast('Could not save. Your phone may be out of space.'));
+const saved = p => p.catch(() => toast('Could not save. Your device may be out of space.'));
 
 let outlines = [], areas = [], pins = [], level = 6, color = COLORS[0][1], current = null, panel = null;
 const markers = new Map();
@@ -17,10 +17,12 @@ const byId = id => outlines.find(f => f.properties.id === id);
 
 // ---------- map ----------
 let map, ready = false;
-if (window.maplibregl) {
+try {
   maplibregl.addProtocol('sh', protocol);
   map = new maplibregl.Map({ container: 'map', style, center: [121.472, 31.222], zoom: 11, minZoom: 7, maxZoom: 18,
     dragRotate: false, pitchWithRotate: false, attributionControl: false, localIdeographFontFamily: '"PingFang SC","Noto Sans CJK SC",sans-serif' });
+} catch { map = null; } // pins, areas and backup still work without the map
+if (map) {
   map.touchZoomRotate.disableRotation();
   map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
   map.on('load', () => {
@@ -40,7 +42,7 @@ if (window.maplibregl) {
   map.on('touchstart', e => { cancel(); if (e.points.length === 1 && !e.originalEvent.target.closest?.('.pin')) hold = setTimeout(() => addPin(e.lngLat.lng, e.lngLat.lat), 600); });
   for (const n of ['touchend', 'touchcancel', 'dragstart', 'zoomstart']) map.on(n, cancel);
   map.on('contextmenu', e => { if (e.originalEvent.pointerType !== 'touch' && !matchMedia('(pointer:coarse)').matches) addPin(e.lngLat.lng, e.lngLat.lat); });
-} else toast('The map could not load. Connect to the internet and open the app again.');
+} else toast(window.maplibregl ? 'This browser cannot draw the map. Try Safari or Chrome.' : 'The map could not load. Connect to the internet and open the app again.');
 const fly = (lng, lat, zoom = 15) => map?.flyTo({ center: [lng, lat], zoom, padding: { bottom: panel ? innerHeight * .4 : 0 } });
 
 // ---------- panels ----------
@@ -49,7 +51,7 @@ function show(name) {
   panel = name;
   for (const p of document.querySelectorAll('.panel')) p.hidden = p.id !== name;
   document.body.classList.toggle('sheet', !!name); $('results').hidden = true;
-  if (name === 'areas') { drawAreas(); if (!outlines.length) loadOutlines().catch(() => {}); }
+  if (name === 'areas') { drawAreas(); if (!tried) db.get('allOutlines').then(d => d || loadOutlines()).catch(() => {}); }
   if (name === 'pins') drawPinList();
   if (name === 'more') offlineState();
   drawGrid();
@@ -60,25 +62,43 @@ document.querySelectorAll('.close').forEach(b => b.onclick = () => show(null));
 // ---------- areas ----------
 const QUERY = `[out:json][timeout:120];(area["ISO3166-2"="CN-SH"];area["name"="上海市"]["admin_level"="4"];)->.a;(rel(area.a)[boundary=administrative][admin_level=6];rel(area.a)[boundary=administrative][admin_level=8];);out geom;`;
 const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass-api.de/api/interpreter'];
-let loading;
+// Nice to have: all outlines at once. Tapping works without it, one area at a time.
+let loading, tried = false;
 function loadOutlines() {
   return loading ||= (async () => {
-    $('areaHint').textContent = 'Fetching the area outlines. This happens once and can take a minute.';
+    tried = true;
     for (const s of SERVERS) try {
-      const r = await fetch(s, { method: 'POST', body: new URLSearchParams({ data: QUERY }), signal: AbortSignal.timeout(150000) });
+      const r = await fetch(s, { method: 'POST', body: new URLSearchParams({ data: QUERY }), signal: AbortSignal.timeout(60000) });
       if (!r.ok) continue;
       const f = toFeatures(await r.json());
       if (!f.some(x => x.properties.level === 6)) continue;
-      outlines = f; await db.set('outlines', f); drawAreas(); drawGrid(); return;
+      await db.set('allOutlines', true); await keep(f); return;
     } catch { /* try the next server */ }
-    $('areaHint').textContent = 'The outlines could not be fetched. Check your connection, then close and reopen Areas.';
-    throw Error('outlines');
   })().finally(() => loading = null);
+}
+async function keep(found) {
+  const ids = new Set(found.map(f => f.properties.id));
+  outlines = [...outlines.filter(f => !ids.has(f.properties.id)), ...found];
+  drawAreas(); drawGrid(); await saved(db.set('outlines', outlines));
+}
+// Nominatim's policy: at most one request a second, shared by search and area taps.
+let last = 0;
+async function nominatim(path, params) {
+  const wait = last + 1100 - Date.now(); last = Math.max(Date.now(), last + 1100);
+  if (wait > 0) await new Promise(r => setTimeout(r, wait));
+  const r = await fetch(`https://nominatim.openstreetmap.org/${path}?` + new URLSearchParams({ format: 'jsonv2', 'accept-language': 'en', ...params }), { signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw Error(r.status);
+  return r.json();
+}
+async function findArea([lon, lat], want) {
+  for (const zoom of want === 6 ? [8, 10] : [10, 13]) {
+    const f = fromNominatim(await nominatim('reverse', { lat, lon, zoom, layer: 'address', namedetails: 1, polygon_geojson: 1, polygon_threshold: .0001 }));
+    if (f && f.properties.level === want && inArea([lon, lat], f)) return f;
+  }
 }
 const fc = features => ({ type: 'FeatureCollection', features });
 function drawGrid() { if (ready) map.getSource('grid').setData(fc(panel === 'areas' ? outlines.filter(f => f.properties.level === level) : [])); }
 function drawAreas() {
-  if (outlines.length) $('areaHint').textContent = 'Tap the map to colour an area. Tap it again to clear it.';
   document.querySelectorAll('[data-level]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.level === level));
   document.querySelectorAll('#colors button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === color));
   $('chosen').replaceChildren(...areas.map(a => {
@@ -89,14 +109,22 @@ function drawAreas() {
     .sort((x, y) => x[1].properties.level - y[1].properties.level)
     .map(([a, f]) => ({ ...f, properties: { ...f.properties, color: a.color } }))));
 }
-function tapArea(pt) {
-  if (!outlines.length) return;
-  const f = outlines.find(f => f.properties.level === level && inArea(pt, f));
-  f ? toggle(f.properties.id) : toast('No outline here at this size.');
+let finding = 0;
+async function tapArea(pt) {
+  const want = level, paint = color, f = outlines.find(f => f.properties.level === want && inArea(pt, f));
+  if (f) return toggle(f.properties.id);
+  if (finding) return toast('Still finding the last area. One moment.');
+  finding = 1; $('areaHint').textContent = 'Finding this area…';
+  try {
+    const g = await findArea(pt, want);
+    if (g) { await keep([g]); if (!areas.some(a => a.id === g.properties.id)) toggle(g.properties.id, paint); }
+    else toast(want === 8 ? 'No neighbourhood outline here. Try Districts.' : 'No district outline here.');
+  } catch { toast(navigator.onLine ? 'The area service is not answering. Try again shortly.' : 'You are offline. New areas need a connection.'); }
+  finding = 0; $('areaHint').textContent = 'Tap the map to colour an area. Tap it again to clear it.';
 }
-function toggle(id) {
+function toggle(id, paint = color) {
   const i = areas.findIndex(a => a.id === id);
-  if (i >= 0) areas.splice(i, 1); else { const f = byId(id); if (!f) return; areas.push({ id, name: f.properties.name, color }); }
+  if (i >= 0) areas.splice(i, 1); else { const f = byId(id); if (!f) return; areas.push({ id, name: f.properties.name, color: paint }); }
   saved(db.set('areas', areas)); drawAreas();
 }
 $('colors').append(...COLORS.map(([n, c]) => { const b = el('button', { onclick: () => { color = c; drawAreas(); } }); b.dataset.c = c; b.style.setProperty('--c', c); b.setAttribute('aria-label', n); return b; }));
@@ -173,7 +201,7 @@ const msg = t => el('p', { className: 'msg', textContent: t });
 const results = kids => { $('toast').classList.remove('on'); $('results').replaceChildren(...kids); $('results').hidden = !kids.length; };
 $('q').oninput = () => results(local($('q').value));
 $('q').onfocus = () => { if (panel === 'pin') show(null); results(local($('q').value)); };
-let last = 0, turn = 0;
+let turn = 0;
 $('search').onsubmit = async e => {
   e.preventDefault(); const q = $('q').value.trim(); if (!q) return;
   const mine = ++turn; $('q').blur(); results([...local(q), msg('Searching…')]);
@@ -181,13 +209,8 @@ $('search').onsubmit = async e => {
   try {
     const cache = await db.get('searches') || {}, key = q.toLowerCase(); found = cache[key];
     if (!found) {
-      // Nominatim's policy: at most one request a second, never while typing, results cached.
-      const wait = last + 1100 - Date.now(); last = Math.max(Date.now(), last + 1100);
-      if (wait > 0) await new Promise(r => setTimeout(r, wait));
-      if (mine !== turn) return;
-      const r = await fetch('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ q, format: 'jsonv2', limit: 8, viewbox: BOX, bounded: 1, 'accept-language': 'en' }));
-      if (!r.ok) throw Error(r.status);
-      found = (await r.json()).map(x => ({ name: x.name || x.display_name.split(',')[0], sub: x.display_name.split(',').slice(1, 4).join(',').trim(), lng: +x.lon, lat: +x.lat }));
+      const r = await nominatim('search', { q, limit: 8, viewbox: BOX, bounded: 1 });
+      found = r.map(x => ({ name: x.name || x.display_name.split(',')[0], sub: x.display_name.split(',').slice(1, 4).join(',').trim(), lng: +x.lon, lat: +x.lat }));
       if (found.length) { cache[key] = found; db.set('searches', cache).catch(() => {}); }
     }
   } catch { if (mine === turn) results([...local(q), msg(navigator.onLine ? 'Search is not answering. Try again shortly.' : 'You are offline. Finding new places needs a connection.')]); return; }
@@ -199,16 +222,15 @@ $('search').onsubmit = async e => {
 // ---------- offline, backup ----------
 async function offlineState() {
   const d = await db.get('offline');
-  $('offState').textContent = d ? 'Central Shanghai is saved in detail, the outskirts more simply. Finding new places still needs a connection.' : 'Downloads the map and area outlines once. Use Wi-Fi and keep the app open.';
-  $('setup').textContent = d ? 'Check saved map' : 'Save Shanghai to this phone';
+  $('offState').textContent = d ? 'Central Shanghai is saved in detail, the outskirts more simply. Finding new places or colouring a new area still needs a connection.' : 'Downloads the map once. Use Wi-Fi and keep the app open.';
+  $('setup').textContent = d ? 'Check saved map' : 'Save Shanghai to this device';
 }
 $('setup').onclick = async () => {
   $('setup').disabled = true; $('prog').hidden = false; $('prog').value = 0; let bad = false;
   try {
     navigator.storage?.persist?.().catch(() => {});
-    const out = outlines.length ? Promise.resolve() : loadOutlines();
-    const [a, b] = await Promise.allSettled([saveOffline(v => $('prog').value = v), out]);
-    bad = a.status === 'rejected' || a.value > 0 || b.status === 'rejected';
+    if (!await db.get('allOutlines')) loadOutlines().catch(() => {});
+    bad = await saveOffline(v => $('prog').value = v) > 0;
     if (!bad) await db.set('offline', Date.now());
   } catch { bad = true; }
   $('setup').disabled = false; $('prog').hidden = true; offlineState();

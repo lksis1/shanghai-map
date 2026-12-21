@@ -101,3 +101,13 @@ export function tilesIn([w, s, e, n], z) {
   const out = []; for (let x = X(w); x <= X(e); x++) for (let y = Y(n); y <= Y(s); y++) out.push([z, x, y]);
   return out;
 }
+
+// One area from Nominatim's reverse lookup, or null if the answer is not a district or neighbourhood outline.
+export function fromNominatim(r) {
+  if (!r || r.osm_type !== 'relation' || r.category !== 'boundary' || r.type !== 'administrative') return null;
+  const g = r.geojson, c = g?.type === 'Polygon' ? [g.coordinates] : g?.type === 'MultiPolygon' ? g.coordinates : null;
+  if (!c) return null;
+  const n = r.namedetails || {}, zh = n['name:zh'] || n.name || '', id = +r.osm_id;
+  const level = DISTRICTS.some(d => zh.startsWith(d + '区') || zh.startsWith(d + '县')) ? 6 : /(街道|镇|乡)/.test(zh) ? 8 : 0;
+  return level ? { type: 'Feature', id, properties: { id, level, name: n['name:en'] || r.name || zh, zh, parent: '' }, geometry: { type: 'MultiPolygon', coordinates: c } } : null;
+}
