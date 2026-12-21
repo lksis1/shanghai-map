@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Our Shanghai</title>
+<meta name="theme-color" content="#f3f1ec">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Our Shanghai">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" crossorigin="anonymous">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map" aria-label="Map of Shanghai"></div>
+
+<form id="search" role="search">
+  <input id="q" type="search" placeholder="Find a place, area or pin" autocomplete="off" enterkeyhint="search" aria-label="Find a place, area or pin">
+  <button type="submit">Search</button>
+</form>
+<div id="results" hidden></div>
+
+<nav id="nav">
+  <button data-panel="areas">Areas</button>
+  <button data-panel="pins">Pins</button>
+  <button data-panel="more">More</button>
+</nav>
+
+<section class="panel" id="areas" hidden>
+  <header><h2>Areas</h2><button class="close" aria-label="Close">Done</button></header>
+  <p class="hint" id="areaHint">Tap the map to colour an area. Tap it again to clear it.</p>
+  <div class="seg" role="group" aria-label="Area size">
+    <button data-level="6">Districts</button><button data-level="8">Neighbourhoods</button>
+  </div>
+  <div id="colors" role="group" aria-label="Colour"></div>
+  <div id="chosen"></div>
+</section>
+
+<section class="panel" id="pins" hidden>
+  <header><h2>Pins</h2><button class="close">Done</button></header>
+  <p class="hint">Search for a place, or press and hold on the map to add a pin.</p>
+  <div id="pinList"></div>
+</section>
+
+<section class="panel" id="pin" hidden>
+  <header><h2>Pin</h2><button class="close">Done</button></header>
+  <label>Name<input id="pName" maxlength="120" autocomplete="off"></label>
+  <label>Note<textarea id="pNote" rows="3"></textarea></label>
+  <div class="two"><label>From<input id="pFrom" type="month"></label><label>To<input id="pTo" type="month"></label></div>
+  <div id="photos"></div>
+  <div class="row">
+    <label class="btn">Add photos<input id="pPhoto" type="file" accept="image/*" multiple></label>
+    <button id="pDelete" class="danger">Delete pin</button>
+  </div>
+  <p class="hint">Saved as you type. Drag the pin on the map to move it.</p>
+</section>
+
+<section class="panel" id="more" hidden>
+  <header><h2>More</h2><button class="close">Done</button></header>
+  <h3>Use offline</h3>
+  <p class="hint" id="offState"></p>
+  <button id="setup" class="primary">Save Shanghai to this phone</button>
+  <progress id="prog" max="1" value="0" hidden></progress>
+  <h3>Backup</h3>
+  <p class="hint">Your pins, photos and coloured areas exist only on this phone. Save a backup now and then.</p>
+  <div class="row"><button id="export">Save backup</button><label class="btn">Restore backup<input id="import" type="file" accept=".json,application/json"></label></div>
+  <p class="hint credit">Map: <a href="https://openfreemap.org">OpenFreeMap</a>, © <a href="https://www.openmaptiles.org/">OpenMapTiles</a>. Outlines and search: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</p>
+</section>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin="anonymous"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
