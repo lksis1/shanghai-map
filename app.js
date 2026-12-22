@@ -289,7 +289,7 @@ $('setup').onclick = async () => {
 };
 async function backup() {
   const at = Date.now(); // edits made while the share sheet is open still count as new
-  const name = `our-shanghai-${new Date().toLocaleDateString('sv')}.json`;
+  const name = 'our-shanghai-backup.json'; // always the same, so a new backup can replace the old one
   const file = new File([JSON.stringify({ app: 'our-shanghai', version: 1, pins, areas })], name, { type: 'application/json' });
   if (!await sendFile(file)) return; // cancelled: keep reminding
   await saved(db.set('backedUp', at)); $('remind').hidden = true; backupState();
