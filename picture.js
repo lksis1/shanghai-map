@@ -1,7 +1,7 @@
 // Draws the current map view again at print size, with pins, and returns a JPEG.
 // The largest try stays just under iOS's 16.7-megapixel canvas limit; smaller ones follow if memory is short.
 const SIZES = [16.6e6, 11e6, 7e6];
-const CREDIT = '© OpenStreetMap contributors · OpenMapTiles';
+// No credit is drawn: the photo book carries it (© OpenStreetMap contributors, © OpenMapTiles).
 const FONT = 'system-ui,-apple-system,"PingFang SC",sans-serif';
 
 async function drawMap(map, w, h, scale) {
@@ -53,8 +53,6 @@ export async function makePicture({ map, pins, names }) {
   if (!out) throw error;
   const c = out.getContext('2d'), k = out.width / w; c.scale(k, k);
   await drawPins(c, k, map, w, h, pins, names);
-  c.font = `9px ${FONT}`; c.textAlign = 'right'; c.textBaseline = 'alphabetic'; c.lineWidth = 2.5; c.lineJoin = 'round'; c.strokeStyle = '#f6f3edcc'; c.fillStyle = '#8c8478';
-  c.strokeText(CREDIT, w - 8, h - 7); c.fillText(CREDIT, w - 8, h - 7);
   const blob = await new Promise(ok => out.toBlob(ok, 'image/jpeg', .95)), size = { width: out.width, height: out.height };
   out.width = out.height = 1; // hand the memory back at once
   if (!blob) throw Error('memory');

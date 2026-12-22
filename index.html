@@ -21,6 +21,10 @@
   <button type="submit">Search</button>
 </form>
 <div id="results" hidden></div>
+<div id="remind" role="status" hidden>
+  <p>You have changes that aren't in a backup yet.</p>
+  <div class="row"><button id="remindSave" class="primary">Save backup</button><button id="remindLater">Not now</button></div>
+</div>
 
 <nav id="nav">
   <button data-panel="areas">Areas</button>
@@ -90,7 +94,8 @@
   <button id="setup" class="primary">Save Shanghai to this device</button>
   <progress id="prog" max="1" value="0" hidden></progress>
   <h3>Backup</h3>
-  <p class="hint">Your pins, photos and coloured areas exist only on this device. Save a backup now and then.</p>
+  <p class="hint">Every change is saved on this device straight away. A backup keeps a copy somewhere else, such as iCloud Drive, and the app reminds you when one is due.</p>
+  <p class="hint" id="backState"></p>
   <div class="row"><button id="export">Save backup</button><label class="btn">Restore backup<input id="import" type="file" accept=".json,application/json"></label></div>
   <p class="hint credit">Map: <a href="https://openfreemap.org">OpenFreeMap</a>, © <a href="https://www.openmaptiles.org/">OpenMapTiles</a>. Outlines and search: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Metro: <a href="https://www.wikidata.org/">Wikidata</a> and <a href="https://en.wikipedia.org/wiki/List_of_Shanghai_Metro_stations">Wikipedia</a>.</p>
 </section>

@@ -80,7 +80,7 @@ function show(name) {
   if (name === 'areas') { drawAreas(); if (!tried) db.get('allOutlines').then(d => d || loadOutlines()).catch(() => {}); }
   if (name === 'pins') drawPinList();
   if (name === 'metro') metro.render();
-  if (name === 'more') offlineState();
+  if (name === 'more') { offlineState(); backupState(); }
   drawGrid();
 }
 $('nav').onclick = e => { const p = e.target.dataset.panel; if (p) show(p === panel ? null : p); };
@@ -287,11 +287,27 @@ $('setup').onclick = async () => {
   $('setup').disabled = false; $('prog').hidden = true; offlineState();
   toast(bad ? 'Some parts did not download. Tap again to fetch the rest.' : 'Saved. You can now open the map offline.');
 };
-$('export').onclick = () => {
+async function backup() {
+  const at = Date.now(); // edits made while the share sheet is open still count as new
   const name = `our-shanghai-${new Date().toLocaleDateString('sv')}.json`;
   const file = new File([JSON.stringify({ app: 'our-shanghai', version: 1, pins, areas })], name, { type: 'application/json' });
-  sendFile(file);
-};
+  if (!await sendFile(file)) return; // cancelled: keep reminding
+  await saved(db.set('backedUp', at)); $('remind').hidden = true; backupState();
+}
+$('export').onclick = $('remindSave').onclick = backup;
+$('remindLater').onclick = () => { $('remind').hidden = true; saved(db.set('remindAfter', Date.now() + DAY)); };
+const DAY = 864e5;
+async function backupState() {
+  const [done, changed] = [await db.get('backedUp'), await db.get('changed')];
+  const when = done && new Date(done).toLocaleString([], { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  $('backState').textContent = !done ? 'No backup saved yet.' : `Last backup: ${when}.${changed > done ? ' There are newer changes.' : ' Everything is included.'}`;
+}
+// Asked on opening the app, at most once a day, and only if something is not in a backup yet.
+async function remind() {
+  const [done = 0, changed = 1, after = 0] = [await db.get('backedUp'), await db.get('changed'), await db.get('remindAfter')], now = Date.now();
+  $('remind').hidden = !((pins.length || areas.length) && changed > done && now > done + DAY && now > after);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) remind().catch(() => {}); });
 // ---------- picture ----------
 let picture = null, picUrl = '', busy = false;
 $('makePic').onclick = async () => {
@@ -310,8 +326,9 @@ $('makePic').onclick = async () => {
 };
 $('picSave').onclick = () => picture && sendFile(picture);
 async function sendFile(file) {
-  if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) try { await navigator.share({ files: [file] }); return true; } catch (e) { if (e.name === 'AbortError') return false; }
   const a = el('a', { href: URL.createObjectURL(file), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  return true;
 }
 const str = v => typeof v === 'string' ? v : '', pic = v => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(str(v));
 $('import').onchange = async e => {
@@ -322,7 +339,9 @@ $('import').onchange = async e => {
       photos: (Array.isArray(p.photos) ? p.photos : []).filter(x => pic(x?.full) && pic(x?.thumb)).map(x => ({ full: x.full, thumb: x.thumb })) }));
     const inA = d.areas.filter(a => Number.isInteger(a.id) && /^#[0-9a-f]{6}$/i.test(a.color)).map(a => lighten({ id: a.id, name: str(a.name), color: a.color, outline: a.outline === true }));
     const mergedA = [...areas.filter(a => !inA.some(b => b.id === a.id)), ...inA];
+    const fresh = !pins.length && !areas.length;
     await db.restore(inP, mergedA);
+    if (fresh) await db.set('backedUp', Date.now()); // this device now matches the file
     pins = [...pins.filter(p => !inP.some(q => q.id === p.id)), ...inP]; areas = mergedA;
     pins.forEach(drawMarker); drawAreas(); toast(`Restored ${inP.length} pins and ${inA.length} areas.`);
   } catch { toast('That file is not a backup from this app, or it could not be saved.'); }
@@ -336,5 +355,6 @@ try {
   outlineOnly = !!await db.get('outlineOnly');
   pins.forEach(drawMarker); drawAreas(); drawNames(!!await db.get('pinNames')); metro.load(await db.get('metro'));
   if (!await db.get('offline')) show('more');
+  await remind(); navigator.storage?.persist?.().catch(() => {});
 } catch { toast('This browser is blocking storage, so nothing can be saved. Turn off private browsing.'); }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

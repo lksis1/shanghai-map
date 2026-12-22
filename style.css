@@ -10,19 +10,20 @@ button:disabled{opacity:.55}
 .primary{background:var(--accent);color:#fff;width:100%}
 .danger{color:#a8372a;background:#faece9}
 .btn input{position:absolute;width:1px;height:1px;opacity:0}
-#search,#results,#nav,.panel{position:fixed;left:calc(var(--gap) + var(--left));right:calc(var(--gap) + var(--right));max-width:560px;margin:auto;background:var(--paper);box-shadow:0 4px 22px #35302a24;z-index:3}
+#search,#results,#remind,#nav,.panel{position:fixed;left:calc(var(--gap) + var(--left));right:calc(var(--gap) + var(--right));max-width:560px;margin:auto;background:var(--paper);box-shadow:0 4px 22px #35302a24;z-index:3}
 #search{top:calc(12px + var(--top));display:flex;border-radius:16px;padding:4px}
 #q{flex:1;border:0;background:none;font:inherit;padding:0 12px;outline:0;color:inherit;-webkit-appearance:none}
 #search:focus-within{outline:3px solid #c2b39c}
 #search button{background:var(--accent);color:#fff}
 #results{top:calc(74px + var(--top));border-radius:16px;max-height:46dvh;overflow:auto;padding:6px;z-index:5}
+#remind{top:calc(74px + var(--top));border-radius:16px;padding:12px 14px 14px;z-index:2}#remind p{margin:0 0 10px}#remind .primary{width:auto}
 .item{width:100%;justify-content:flex-start;text-align:left;background:none;gap:12px;padding:8px 10px}
 .item span{flex:1}.item small{display:block;font-weight:400;color:var(--soft);font-size:14px}
 .item img{width:44px;height:44px;border-radius:10px;object-fit:cover}
 .msg{margin:10px;color:var(--soft)}
 #nav{bottom:max(14px,calc(var(--bottom) - 6px));display:flex;gap:4px;padding:4px;border-radius:16px;max-width:400px}
 #nav button{flex:1;background:none;padding:8px 6px}#nav #hide{flex:0 0 46px;color:var(--soft)}#nav svg{pointer-events:none}
-body.clean :is(#search,#results,#nav,.panel,.maplibregl-ctrl-bottom-right){display:none!important}
+body.clean :is(#search,#results,#remind,#nav,.panel,.maplibregl-ctrl-bottom-right){display:none!important}
 #picShow{display:block;width:100%;max-height:34dvh;object-fit:contain;border-radius:10px;margin-bottom:12px}
 .panel{bottom:max(12px,calc(var(--bottom) - 6px));border-radius:20px;padding:0 16px 16px;max-height:56dvh;overflow:auto;overscroll-behavior:contain;z-index:4;animation:up .18s ease-out}
 #areas,#metro,#pins{max-height:48dvh}
@@ -86,7 +87,7 @@ body.sheet .maplibregl-ctrl-bottom-right{display:none}
 /* Wide screens, such as the open Duo (951 x 669): everything in one column on the left, clear of the fold. */
 @media (min-width:600px) and (orientation:landscape){
   :root{--col:clamp(300px,38vw,380px)}
-  #search,#results,#nav,.panel{right:auto;width:var(--col);max-width:none;margin:0}
+  #search,#results,#remind,#nav,.panel{right:auto;width:var(--col);max-width:none;margin:0}
   #nav,body.sheet #nav{display:flex;bottom:var(--gap)}
   .panel,#areas,#metro,#pins{top:calc(74px + var(--top));bottom:auto;max-height:calc(100dvh - 148px - var(--top));animation-name:in}
   #results{max-height:calc(100dvh - 100px - var(--top) - var(--bottom))}
